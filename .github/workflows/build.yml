@@ -1,0 +1,84 @@
+name: Build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+# A newer push replaces a build that's still running, so releases come out in order.
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+env:
+  # The last number goes up with every build. Without that, installed copies wouldn't see a release as newer.
+  ONRAMP_VERSION: 0.2.${{ github.run_number }}
+  ONRAMP_RELEASES: https://github.com/${{ github.repository }}/releases/latest/download
+  # Nobody debugs these builds, and without this they take longer and fill the cache.
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+jobs:
+  linux:
+    strategy:
+      matrix:
+        include: [{ on: ubuntu-latest, arch: x86_64 }, { on: ubuntu-24.04-arm, arch: aarch64 }]
+    runs-on: ${{ matrix.on }}
+    # The oldest system the program promises to work on. It then works on everything newer.
+    container: ubuntu:22.04
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl gcc libc6-dev
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with: { path: "~/.cargo/registry\ntarget", key: "linux-${{ matrix.arch }}-${{ hashFiles('Cargo.lock', '.github/workflows/build.yml') }}" }
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - run: mkdir dist && cp target/release/onramp dist/onramp-linux-${{ matrix.arch }}
+      - uses: actions/upload-artifact@v7
+        with: { name: "linux-${{ matrix.arch }}", path: dist, if-no-files-found: error }
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with: { path: "~/.cargo/registry\ntarget", key: "windows-${{ hashFiles('Cargo.lock', '.github/workflows/build.yml') }}" }
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+        env: { RUSTFLAGS: -C target-feature=+crt-static }
+      - run: mkdir dist; cp target/release/onramp.exe dist/onramp-windows-x86_64.exe
+      - uses: actions/upload-artifact@v7
+        with: { name: windows, path: dist, if-no-files-found: error }
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - uses: actions/cache@v6
+        with: { path: "~/.cargo/registry\ntarget", key: "macos-${{ hashFiles('Cargo.lock', '.github/workflows/build.yml') }}" }
+      - run: cargo test --locked
+      - run: cargo build --release --locked --target x86_64-apple-darwin --target aarch64-apple-darwin
+        env: { MACOSX_DEPLOYMENT_TARGET: "12.0" }
+      - run: |
+          app=Onramp.app/Contents
+          mkdir -p dist $app/MacOS $app/Resources
+          lipo -create -output dist/onramp-macos target/{x86_64,aarch64}-apple-darwin/release/onramp
+          dist/onramp-macos help
+          cp dist/onramp-macos $app/MacOS/onramp
+          cp packaging/macos/Info.plist $app/
+          plutil -insert CFBundleShortVersionString -string "$ONRAMP_VERSION" $app/Info.plist
+          cp packaging/icons/onramp.icns $app/Resources/
+          codesign --force --sign - Onramp.app
+          codesign --verify --strict Onramp.app
+          $app/MacOS/onramp help
+          ditto -c -k --keepParent Onramp.app dist/Onramp-macos.zip
+      - uses: actions/upload-artifact@v7
+        with: { name: macos, path: dist, if-no-files-found: error }
+  release:
+    needs: [linux, windows, macos]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: dist, merge-multiple: true }
+      - run: packaging/release.sh
+        env: { ONRAMP_KEY: "${{ secrets.ONRAMP_KEY }}", GH_TOKEN: "${{ github.token }}" }

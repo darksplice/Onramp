@@ -1,0 +1,51 @@
+[package]
+name = "onramp"
+version = "0.2.0"
+edition = "2024"
+description = "Joins certificate wifi run on HPE Aruba Cloud Auth and keeps it renewed"
+license = "MIT"
+
+[dependencies]
+base64 = "0.22"
+cms = "0.2"
+percent-encoding = "2"
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+slint = { version = "1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "system-tray", "accessibility"] }
+time = { version = "0.3", features = ["parsing"] }
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
+url = "2"
+x509-cert = "0.2"
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+p12-keystore = "0.2"
+
+# Slint's font finder. Loads fontconfig only when there's a window to draw, so the daily check doesn't need it.
+[target.'cfg(target_os = "linux")'.dependencies]
+fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+p12-keystore = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_Ndis", "Win32_NetworkManagement_WiFi", "Win32_Security_Cryptography", "Win32_Security_ExtensibleAuthenticationProtocol", "Win32_System_Console", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+
+[build-dependencies]
+slint-build = "1"
+winresource = "0.1"
+
+[dev-dependencies]
+rcgen = { version = "0.14", features = ["x509-parser"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

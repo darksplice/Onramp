@@ -1,0 +1,2 @@
+#!/bin/bash
+echo "$(date +%s.%N) update-desktop-database $*" >> /tmp/tools.log

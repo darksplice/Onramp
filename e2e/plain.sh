@@ -1,0 +1,3 @@
+. /w/lib.sh; python3 /w/seed.py 2; printf '#!/bin/sh\necho false\n' > /tmp/gsettings; chmod +x /tmp/gsettings; export PATH=/tmp:$PATH
+start; xdotool mousemove --window $W 260 38 click 1; sleep .12; shot d1; sleep .6; shot d2; ok "animations off: page is there at once" '[ $(differ d1 d2) -lt 50 ]'; close; wait $PID
+mkdir /tmp/nofc; : > /tmp/nofc/libfontconfig.so.1; : > /tmp/nofc/libfontconfig.so; rm -rf /usr/share/fonts; printf "#!/bin/sh\nLD_LIBRARY_PATH=/tmp/nofc exec %s \"\$@\"\n" $B > /tmp/nofc/run; chmod +x /tmp/nofc/run; B=/tmp/nofc/run; start; shot d3; ok "draws without fontconfig or any installed font" "[ -n \"$W\" ] && [ \$(identify -format %k /shots/d3.png) -gt 60 ]"; cat /tmp/stderr | grep -v xdg; kill $PID

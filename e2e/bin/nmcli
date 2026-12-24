@@ -1,0 +1,15 @@
+#!/bin/bash
+# Stand-in NetworkManager: logs calls, keeps profiles in $NM (one file each).
+NM=${NM:-/tmp/nm}; mkdir -p $NM; echo "$(date +%s.%N) $*" >> $NM/log
+[ -n "$NM_HANG" ] && exec sleep 1000
+sleep 0.02
+case "$*" in
+  "-t -f UUID,STATE connection show") echo lo:activated; for f in $NM/*.profile; do u=$(basename $f .profile); [ -e "$f" ] && echo "$u:$([ -e $NM/$u.active ] && echo activated)"; done; exit 0;;
+  *"RUNNING general"*) [ -n "$NM_OFF" ] && exit 8; echo running;;
+  *"GENERAL.STATE connection show uuid"*|*"--active"*) if [[ "$*" == *--active* ]]; then for f in $NM/*.active; do [ -e "$f" ] && echo "$(basename $f .active):activated"; done; else u="${@: -1}"; [ -e $NM/$u.active ] && echo activated; fi; exit 0;;
+  *"connection show uuid"*) u="${@: -1}"; [ -e $NM/$u.profile ] || exit 10; echo "Onramp";;
+  *"connection add"*) prev=; for a in "$@"; do [ "$prev" = connection.uuid ] && u=$a; prev=$a; done; [ -e $NM/$u.profile ] && exit 4; printf '%s\n' "$@" > $NM/$u.profile;;
+  *"connection modify uuid"*) u=$4; [ "$1" = connection ] && u=$4; [ -e $NM/$u.profile ] || exit 10; printf '%s\n' "$@" > $NM/$u.tmp; mv $NM/$u.tmp $NM/$u.profile;;
+  *"connection delete uuid"*) rm -f $NM/${@: -1}.*;;
+  *"connection up uuid"*) rm -f $NM/*.active; touch $NM/${@: -1}.active;;
+esac

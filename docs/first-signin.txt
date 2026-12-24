@@ -1,0 +1,25 @@
+
+GET https://naw2.cloudguest.central.arubanetworks.com/portal/scope.<org><30 chars> -> 302
+
+GET https://naw2.cloudguest.central.arubanetworks.com/api/v1/scope.<org>/portals/<uuid>/client/config -> 200
+  > Referer: https://naw2.cloudguest.central.arubanetworks.com/portal/scope.<org><30 chars>
+
+POST https://naw2.cloudguest.central.arubanetworks.com/api/v1/scope.<org>/portals/<uuid>/client/token -> 200
+  > Content-Length: 0
+  > X-Cloudguest-Api-Key: <CBT1 token 192>
+  < {
+  "access_token": "<CBT1 token 194>"
+}
+
+GET https://naw2.cloudguest.central.arubanetworks.com/api/v1/scope.<org>/portals/<uuid>/client/userinfo -> 200
+  > X-Cloudguest-Api-Key: <CBT1 token 194>
+
+POST https://naw2.cloudguest.central.arubanetworks.com/api/v1/scope.<org>/portals/<uuid>/client/passpoint -> 200
+  > Content-Length: 0
+  > X-Cloudguest-Api-Key: <CBT1 token 194>
+
+POST https://ca-naw2.cloudguest.central.arubanetworks.com/.well-known/est/<uuid>/simpleenroll -> 200
+  > Content-Length: 360
+  > Authorization: Bearer <32 chars>
+  > Content-Type: application/pkcs10
+  > CSR: Version: 1 (0x0) | Subject: CN=CAC-Test | Subject Public Key Info: | Public-Key: (384 bit) | Attributes: | Requested Extensions: | Signature Algorithm: ecdsa-with-SHA384 | subject=CN=CAC-Test

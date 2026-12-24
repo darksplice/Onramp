@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadType</key><string>Configuration</string>
+  <key>PayloadVersion</key><integer>1</integer>
+  <key>PayloadScope</key><string>User</string>
+  <key>PayloadIdentifier</key><string>{identifier}</string>
+  <key>PayloadUUID</key><string>{profile}</string>
+  <key>PayloadDisplayName</key><string>{ssid} (Onramp)</string>
+  <key>PayloadDescription</key><string>Wifi certificate for {organization}</string>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadType</key><string>com.apple.security.root</string>
+      <key>PayloadVersion</key><integer>1</integer>
+      <key>PayloadIdentifier</key><string>{identifier}.ca</string>
+      <key>PayloadUUID</key><string>{ca_id}</string>
+      <key>PayloadDisplayName</key><string>{ssid} server certificate</string>
+      <key>PayloadContent</key><data>{ca}</data>
+    </dict>
+    <dict>
+      <key>PayloadType</key><string>com.apple.security.pkcs12</string>
+      <key>PayloadVersion</key><integer>1</integer>
+      <key>PayloadIdentifier</key><string>{identifier}.cert</string>
+      <key>PayloadUUID</key><string>{cert_id}</string>
+      <key>PayloadDisplayName</key><string>{ssid} certificate</string>
+      <key>Password</key><string>{password}</string>
+      <key>PayloadContent</key><data>{cert}</data>
+    </dict>
+    <dict>
+      <key>PayloadType</key><string>com.apple.wifi.managed</string>
+      <key>PayloadVersion</key><integer>1</integer>
+      <key>PayloadIdentifier</key><string>{identifier}.wifi</string>
+      <key>PayloadUUID</key><string>{wifi_id}</string>
+      <key>PayloadDisplayName</key><string>{ssid}</string>
+      <key>SSID_STR</key><string>{ssid}</string>
+      <key>HIDDEN_NETWORK</key><false/>
+      <key>AutoJoin</key><true/>
+      <key>EncryptionType</key><string>WPA2</string>
+      <key>PayloadCertificateUUID</key><string>{cert_id}</string>
+      <key>EAPClientConfiguration</key>
+      <dict>
+        <key>AcceptEAPTypes</key><array><integer>13</integer></array>
+        <key>UserName</key><string>{identity}</string>
+        <key>TLSTrustedServerNames</key><array><string>{server}</string></array>
+        <key>PayloadCertificateAnchorUUID</key><array><string>{ca_id}</string></array>
+      </dict>
+    </dict>
+  </array>
+</dict>
+</plist>

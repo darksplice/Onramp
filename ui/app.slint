@@ -1,0 +1,614 @@
+import "fonts/D-DIN.ttf";
+import "fonts/Inter-SemiBold.otf";
+import { AboutSlint, Palette } from "std-widgets.slint";
+
+export enum Page { List, Add, Confirm, Share, Remove, Settings }
+
+export struct Row {
+    id: string,
+    ssid: string,
+    about: string,
+    until: string,
+    portal: string,
+    connected: bool,
+    can-connect: bool,
+    unfinished: bool,
+    problem: bool,
+    entering: bool,
+    leaving: bool,
+}
+
+// Dark greys, thin borders, one green and pill buttons, in the style of lirs.dev.
+export global Theme {
+    out property <color> bg: #1C1C1C;
+    out property <color> deep: #161616;
+    out property <color> surface: #232323;
+    out property <color> border: #343434;
+    out property <color> pill: #4A4A48;
+    out property <color> text: #F2F2F0;
+    out property <color> muted: #9A9A96;
+    out property <color> dim: #6B6B68;
+    out property <color> green: #00AF3F;
+    out property <color> red: #E5644E;
+    // 0 for people who turned animations off in their system.
+    in property <float> motion: 1;
+    out property <duration> quick: motion * 130ms;
+    out property <duration> swift: motion * 220ms;
+}
+
+component Heading inherits Text {
+    color: Theme.text;
+    font-family: "Inter";
+    font-weight: 600;
+    font-size: 22px;
+    letter-spacing: -0.3px;
+    wrap: word-wrap;
+}
+
+component Body inherits Text {
+    color: Theme.muted;
+    font-size: 16px;
+    wrap: word-wrap;
+}
+
+component Pill inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> danger;
+    in property <bool> small;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    property <color> tone: !enabled ? Theme.dim : danger ? Theme.red : primary ? Theme.green : Theme.text;
+    property <bool> active: enabled && (touch.has-hover || focus.has-focus);
+
+    height: small ? 34px : 44px;
+    border-radius: self.height / 2;
+    border-width: small ? 1.5px : 2px;
+    border-color: (primary || danger) && enabled ? tone : active ? Theme.muted : Theme.pill;
+    background: active && (primary || danger) ? tone.with-alpha(0.14) : touch.pressed ? Theme.surface : transparent;
+    animate border-color, background { duration: Theme.quick; }
+    accessible-role: button;
+    accessible-label: text;
+    accessible-enabled: enabled;
+    accessible-action-default => { if enabled { clicked(); } }
+
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: small ? 15px : 22px;
+        padding-right: self.padding-left;
+        Text {
+            text: root.text;
+            color: tone;
+            font-family: "Inter";
+            font-weight: 600;
+            font-size: small ? 13px : 15px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component Field inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <bool> read-only;
+    callback accepted();
+    public function copy-all() {
+        input.select-all();
+        input.copy();
+    }
+    public function take-focus() { input.focus(); }
+    public function paste() { input.paste(); }
+
+    background: Theme.surface;
+    border-width: 1px;
+    border-radius: 10px;
+    border-color: input.has-focus ? Theme.green : Theme.border;
+    animate border-color { duration: Theme.quick; }
+    height: 48px;
+    clip: true;
+    if input.text == "": Text {
+        x: 16px;
+        text: placeholder;
+        color: Theme.muted;
+        font-size: 16px;
+    }
+    input := TextInput {
+        property <length> cursor-x;
+        x: 16px + min(0px, root.width - 34px - self.cursor-x);
+        width: max(root.width - 32px, self.preferred-width);
+        height: 100%;
+        vertical-alignment: center;
+        color: Theme.text;
+        selection-background-color: Theme.green;
+        selection-foreground-color: Theme.deep;
+        font-size: 16px;
+        single-line: true;
+        read-only: root.read-only;
+        accessible-role: text-input;
+        accessible-label: placeholder;
+        accessible-value: self.text;
+        cursor-position-changed(position) => { self.cursor-x = position.x; }
+        accepted => { root.accepted(); }
+    }
+}
+
+component Switch inherits Rectangle {
+    in property <string> title;
+    in property <string> about;
+    in-out property <bool> on;
+    callback toggled();
+    function flip() {
+        on = !on;
+        toggled();
+    }
+
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: touch.has-hover || focus.has-focus ? Theme.pill : Theme.border;
+    animate border-color { duration: Theme.quick; }
+    border-radius: 14px;
+    accessible-role: switch;
+    accessible-label: title;
+    accessible-checkable: true;
+    accessible-checked: on;
+    accessible-action-default => { flip(); }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                flip();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { flip(); } }
+    HorizontalLayout {
+        padding: 18px;
+        spacing: 16px;
+        VerticalLayout {
+            spacing: 3px;
+            horizontal-stretch: 1;
+            Heading { text: title; font-size: 16px; }
+            Body { text: about; font-size: 15px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 44px;
+                height: 26px;
+                border-radius: 13px;
+                background: on ? Theme.green : Theme.pill;
+                animate background { duration: Theme.quick; }
+                Rectangle {
+                    x: on ? 21px : 3px;
+                    y: 3px;
+                    width: 20px;
+                    height: 20px;
+                    border-radius: 10px;
+                    background: Theme.text;
+                    animate x { duration: Theme.quick; easing: ease-out; }
+                }
+            }
+        }
+    }
+}
+
+component Buttons inherits HorizontalLayout {
+    padding-top: 6px;
+    spacing: 12px;
+    alignment: start;
+}
+
+component Form inherits VerticalLayout {
+    spacing: 14px;
+}
+
+component Card inherits Rectangle {
+    in property <Row> network;
+    in property <bool> enabled;
+    in property <bool> can-connect;
+    callback connect();
+    callback renew();
+    callback share();
+    callback remove();
+
+    // The gap below belongs to the card, so it closes together with it.
+    height: card.preferred-height + 12px;
+    clip: true;
+    states [
+        away when network.entering || network.leaving: {
+            height: 0px;
+            opacity: 0;
+            in-out { animate height, opacity { duration: Theme.swift; easing: ease-out-quad; } }
+        }
+    ]
+    card := Rectangle {
+        y: 0;
+        height: self.preferred-height;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: network.connected ? Theme.green.with-alpha(0.5) : Theme.border;
+        animate border-color { duration: Theme.swift; }
+        border-radius: 14px;
+        VerticalLayout {
+            padding: 20px;
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 10px;
+                Heading { text: network.ssid; font-size: 18px; wrap: no-wrap; overflow: elide; horizontal-stretch: 1; }
+                Body {
+                    text: "Connected";
+                    color: Theme.green;
+                    font-size: 15px;
+                    wrap: no-wrap;
+                    vertical-alignment: center;
+                    opacity: network.connected ? 1 : 0;
+                    visible: self.opacity > 0;
+                    animate opacity { duration: Theme.swift; }
+                }
+            }
+            Body { text: network.about; font-size: 15px; wrap: no-wrap; overflow: elide; }
+            Body { text: network.until; font-size: 15px; color: network.problem ? Theme.red : Theme.muted; }
+            HorizontalLayout {
+                padding-top: 12px;
+                spacing: 8px;
+                alignment: start;
+                if can-connect && network.can-connect: Pill { small: true; primary: true; text: "Connect"; enabled: root.enabled; clicked => { root.connect(); } }
+                Pill { small: true; primary: network.unfinished; text: network.unfinished ? "Finish" : "Renew"; enabled: root.enabled; clicked => { root.renew(); } }
+                if network.portal != "": Pill { small: true; text: "Share"; enabled: root.enabled; clicked => { root.share(); } }
+                Pill { small: true; text: "Remove"; enabled: root.enabled; clicked => { root.remove(); } }
+            }
+        }
+    }
+}
+
+// Scrolls when the window is too small for what's in it.
+component Scroll inherits Rectangle {
+    in property <length> content;
+    area := Flickable {
+        content-height: max(root.content, self.height);
+        interactive: root.content > self.height;
+        @children
+    }
+    if root.content > area.height: Rectangle {
+        x: parent.width - 9px;
+        y: -area.content-y / area.content-height * parent.height;
+        width: 4px;
+        height: area.height / area.content-height * parent.height;
+        border-radius: 2px;
+        background: Theme.pill;
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Onramp";
+    icon: @image-url("icon.svg");
+    forward-focus: keys;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+    preferred-width: 500px;
+    preferred-height: 620px;
+    min-width: 440px;
+    min-height: 320px;
+    background: Theme.bg;
+    default-font-family: "D-DIN";
+
+    in property <[Row]> networks;
+    in property <bool> busy;
+    in-out property <string> status;
+    in-out property <bool> problem;
+    in-out property <Page> page: Page.List;
+    in property <string> confirm-host;
+    // Known once signed in. Until then the confirm page asks about the link itself.
+    in property <string> confirm-ssid;
+    in property <string> confirm-about;
+    in property <string> version;
+    in property <bool> can-update;
+    in property <bool> can-connect;
+    in-out property <bool> updates;
+    in-out property <bool> notifications;
+    in-out property <bool> tray;
+    in property <string> tray-problem;
+    property <Row> chosen;
+    property <bool> home: page == Page.List;
+    // The page beside the list. It stays while it slides out.
+    property <Page> side: Page.List;
+
+    callback add(string);
+    callback confirm();
+    callback cancel();
+    callback renew(string);
+    callback remove(string);
+    callback connect(string);
+    callback update();
+    callback settings-changed();
+    pure callback is-link(string) -> bool;
+
+    changed page => {
+        if page != Page.List { side = page; }
+        else { keys.focus(); }
+    }
+
+    function go(to: Page) {
+        status = "";
+        page = to;
+    }
+
+    function back() {
+        if !busy && page != Page.List {
+            if page == Page.Confirm { cancel(); }
+            go(Page.List);
+        }
+    }
+
+    // Sees keys the focused control didn't use.
+    keys := FocusScope {
+        capture-key-pressed(event) => {
+            if event.text == Key.Escape {
+                back();
+                return accept;
+            }
+            reject
+        }
+        VerticalLayout {
+            Rectangle {
+                height: 76px;
+                background: Theme.deep;
+                HorizontalLayout {
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        Image { source: @image-url("icon.svg"); width: 38px; height: 38px; }
+                    }
+                    Heading { text: "Onramp"; vertical-alignment: center; horizontal-stretch: 1; }
+                    VerticalLayout {
+                        alignment: center;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            opacity: home ? 1 : 0;
+                            visible: self.opacity > 0;
+                            animate opacity { duration: Theme.quick; }
+                            Pill { text: "Settings"; enabled: home; clicked => { go(Page.Settings); } }
+                            Pill { text: "Add network"; primary: true; enabled: home && !busy; clicked => { go(Page.Add); } }
+                        }
+                    }
+                }
+                Rectangle {
+                    y: parent.height - self.height;
+                    height: busy ? 2px : 1px;
+                    background: Theme.border;
+                    clip: true;
+                    if busy: Rectangle {
+                        width: Theme.motion > 0 ? parent.width * 0.35 : parent.width;
+                        x: Theme.motion > 0 ? mod(animation-tick(), 1.3s) / 1.3s * (parent.width + self.width) - self.width : 0px;
+                        background: Theme.green;
+                    }
+                }
+            }
+
+            Rectangle {
+                vertical-stretch: 1;
+                clip: true;
+
+                Rectangle {
+                    x: home ? 0px : -36px;
+                    width: parent.width;
+                    opacity: home ? 1 : 0;
+                    visible: self.opacity > 0;
+                    animate x, opacity { duration: Theme.swift; easing: ease-out-quad; }
+
+                    if networks.length == 0: VerticalLayout {
+                        padding: 24px;
+                        spacing: 14px;
+                        alignment: start;
+                        Heading { text: "No networks yet"; }
+                        Body { text: "To add one, you need the wifi sign-in link from your school or company."; }
+                    }
+                    Scroll {
+                        content: cards.preferred-height;
+                        cards := VerticalLayout {
+                            y: 0;
+                            height: self.preferred-height;
+                            padding: 24px;
+                            padding-bottom: 12px;
+                            for n in networks: Card {
+                                network: n;
+                                enabled: home && !busy;
+                                can-connect: root.can-connect;
+                                connect => { root.connect(n.id); }
+                                renew => { root.renew(n.id); }
+                                share => { chosen = n; go(Page.Share); }
+                                remove => { chosen = n; go(Page.Remove); }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    x: home ? 36px : 0px;
+                    width: parent.width;
+                    opacity: home ? 0 : 1;
+                    visible: self.opacity > 0;
+                    animate x, opacity { duration: Theme.swift; easing: ease-out-quad; }
+                    changed visible => { if !self.visible { side = Page.List; } }
+
+                    Scroll {
+                        content: pages.preferred-height;
+                        pages := VerticalLayout {
+                            y: 0;
+                            height: self.preferred-height;
+                            padding: 24px;
+                            alignment: start;
+
+                            if side == Page.Add: Form {
+                                Heading { text: "Add a network"; }
+                                Body { text: "Paste the wifi sign-in link from your school or company. It opens in your browser, where you sign in."; }
+                                link := Field {
+                                    placeholder: "Sign-in link";
+                                    accepted => { if !busy { add(self.text); } }
+                                    init => {
+                                        // Saves a step when the link was just copied.
+                                        self.take-focus();
+                                        self.paste();
+                                        if !is-link(self.text) { self.text = ""; }
+                                    }
+                                }
+                                Buttons {
+                                    Pill { text: "Open sign-in page"; primary: true; enabled: link.text != "" && !busy; clicked => { add(link.text); } }
+                                    Pill { text: "Back"; enabled: !busy; clicked => { back(); } }
+                                }
+                            }
+
+                            if side == Page.Confirm: Form {
+                                property <bool> known: confirm-ssid != "";
+                                Heading { text: known ? "Join " + confirm-ssid + "?" : "Set up this wifi?"; }
+                                Body { text: known ? confirm-about : "The sign-in came from " + confirm-host + "."; color: Theme.text; }
+                                Body { text: known ? "Only set it up if this is your school or company, and your account." : "Only continue if you just signed in to your school or company's wifi page."; }
+                                Buttons {
+                                    Pill { text: known ? "Set up wifi" : "Continue"; primary: true; enabled: !busy; clicked => { confirm(); } }
+                                    Pill { text: "Cancel"; enabled: !busy; clicked => { back(); } }
+                                }
+                            }
+
+                            if side == Page.Share: Form {
+                                Heading { text: "Share " + chosen.ssid; }
+                                Body { text: "Others at your school or company can paste this link into Onramp and sign in with their own account. It contains nothing of yours."; }
+                                shared := Field { text: chosen.portal; read-only: true; }
+                                Buttons {
+                                    Pill { text: "Copy link"; primary: true; clicked => { shared.copy-all(); problem = false; status = "Link copied."; } }
+                                    Pill { text: "Back"; clicked => { back(); } }
+                                }
+                            }
+
+                            if side == Page.Remove: Form {
+                                Heading { text: "Remove " + chosen.ssid + "?"; }
+                                Body { text: "This deletes its wifi profile and certificate from this computer. To use it again, you'll need to sign in again."; }
+                                Buttons {
+                                    Pill { text: "Remove"; danger: true; enabled: !busy; clicked => { remove(chosen.id); } }
+                                    Pill { text: "Keep it"; enabled: !busy; clicked => { back(); } }
+                                }
+                            }
+
+                            if side == Page.Settings: Form {
+                                Heading { text: "Settings"; }
+                                Switch {
+                                    title: "Notifications";
+                                    about: "Tells you when a certificate was renewed, or couldn't be.";
+                                    on <=> notifications;
+                                    toggled => { settings-changed(); }
+                                }
+                                Switch {
+                                    title: "Icon in the top bar";
+                                    about: tray-problem != "" ? tray-problem : "Shows your networks and lets you switch. Starts when you log in.";
+                                    on <=> tray;
+                                    toggled => { settings-changed(); }
+                                }
+                                if can-update: Switch {
+                                    title: "Automatic updates";
+                                    about: "Checks once a day and installs new versions.";
+                                    on <=> updates;
+                                    toggled => { settings-changed(); }
+                                }
+                                Body { text: "Onramp " + version + ". It never reports what you do or which computer you use."; font-size: 15px; }
+                                Buttons {
+                                    if can-update: Pill { text: "Update now"; primary: true; enabled: !busy; clicked => { update(); } }
+                                    Pill { text: "Back"; enabled: !busy; clicked => { back(); } }
+                                }
+                                // Slint's free licence asks for this.
+                                HorizontalLayout {
+                                    padding-top: 10px;
+                                    alignment: start;
+                                    AboutSlint { width: 150px; height: 70px; }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // What just happened, or is happening. Keeps its text while it slides away.
+            Rectangle {
+                property <string> now: status;
+                property <string> said;
+                changed now => { if self.now != "" { said = self.now; } }
+                height: status != "" ? message.preferred-height : 0px;
+                animate height { duration: Theme.swift; easing: ease-out-quad; }
+                background: Theme.deep;
+                clip: true;
+                init => { said = status; }
+                message := HorizontalLayout {
+                    y: 0;
+                    height: self.preferred-height;
+                    padding: 16px;
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: start;
+                        padding-top: 6px;
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 4px;
+                            background: problem ? Theme.red : busy ? Theme.muted : Theme.green;
+                            animate background { duration: Theme.swift; }
+                        }
+                    }
+                    Body { text: said; color: Theme.text; horizontal-stretch: 1; }
+                }
+                Rectangle { y: 0; height: 1px; background: Theme.border; }
+            }
+        }
+    }
+}
+
+export struct TrayNetwork {
+    id: string,
+    title: string,
+    connected: bool,
+}
+
+// The icon in the top bar, taskbar or menu bar. Runs as its own small process.
+export component Tray inherits SystemTrayIcon {
+    in property <[TrayNetwork]> networks;
+    in property <bool> alert;
+    in property <bool> plain;
+    in property <string> summary;
+    callback connect(string);
+    callback open();
+    callback quit();
+
+    title: "Onramp";
+    tooltip: summary;
+    icon: plain ? (alert ? @image-url("tray-alert.png") : @image-url("tray.png"))
+        : (alert ? @image-url("tray-tile-alert.png") : @image-url("tray-tile.png"));
+    clicked => { open(); }
+
+    Menu {
+        for n in networks: MenuItem {
+            title: n.title;
+            enabled: !n.connected;
+            activated => { connect(n.id); }
+        }
+        MenuSeparator {}
+        MenuItem { title: "Open Onramp"; activated => { open(); } }
+        MenuItem { title: "Quit"; activated => { quit(); } }
+    }
+}

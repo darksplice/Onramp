@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "$(date +%s.%N) gdbus $*" >> /tmp/tools.log
+case "$*" in *NameHasOwner*) echo "(true,)";; esac
