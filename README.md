@@ -2,10 +2,6 @@
 
 HPE Aruba Onboard without the bloat and tracking
 
-Onramp gets you on school or work wifi that uses a certificate, and it renews the certificate so you don't have to. It replaces HPE's Onboard app. HPE's Linux version keeps a root service running all the time and reports your laptop model and machine ID, but Onramp doesn't do either.
-
-Onramp is unofficial. HPE and Aruba didn't make it and don't endorse it. The Linux version has been used on real wifi, but the Windows and macOS versions haven't yet.
-
 ## Install
 
 Download the file for your system from the [newest release](https://github.com/darksplice/Onramp/releases/latest) first.
@@ -37,7 +33,6 @@ You can add as many networks as you want. **Share** gives you a link for other p
 
 ## Privacy
 
-- Onramp doesn't send usage reports. The server gives it an address for them, but Onramp ignores it.
+- Onramp doesn't send usage reports.
 - It never sends your computer's name, model, system version, MAC address or ID.
-- It only talks to your network's sign-in servers and this project's release page, which is where it looks for updates. You can turn updates off in Settings.
-- The certificate is still tied to your account, and whoever runs the wifi can still see your traffic. So follow their rules.
+- The certificate is still tied to your account, and whoever runs the wifi can still see your traffic. Unless using a VPN!
