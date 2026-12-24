@@ -526,7 +526,7 @@ export component AppWindow inherits Window {
                                     on <=> updates;
                                     toggled => { settings-changed(); }
                                 }
-                                Body { text: "Onramp " + version + ". It never reports what you do or which computer you use."; font-size: 15px; }
+                                Body { text: "Onramp " + version; font-size: 15px; }
                                 Buttons {
                                     if can-update: Pill { text: "Update now"; primary: true; enabled: !busy; clicked => { update(); } }
                                     Pill { text: "Back"; enabled: !busy; clicked => { back(); } }
