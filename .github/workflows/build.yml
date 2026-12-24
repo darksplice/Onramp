@@ -1,5 +1,7 @@
 name: Build
-on: [push, workflow_dispatch]
+on:
+  push: { paths-ignore: [README.md] }
+  workflow_dispatch:
 permissions:
   contents: read
 # A newer push replaces a build that's still running, so releases come out in order.
