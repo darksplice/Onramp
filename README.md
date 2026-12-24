@@ -16,7 +16,7 @@ chmod +x onramp-linux-x86_64 && ./onramp-linux-x86_64
 
 ### Windows 10 and 11
 
-Open `onramp-windows-x86_64.exe`. Windows may warn you that it doesn't know the publisher. The first time you add a network it'll also ask if you trust that network's certificate, so choose Yes or the wifi won't work. Removing the network takes that trust away again. Windows 11 may also ask for your location, because it treats wifi names as one. Onramp only uses it to show which network you're on, and works without it.
+Open `onramp-windows-x86_64.exe`. Windows may warn you that it doesn't know the publisher, because Onramp isn't signed. Click **More info**, then **Run anyway**. The first time you add a network it'll also ask if you trust that network's certificate, so choose Yes or the wifi won't work. Removing the network takes that trust away again. Windows 11 may also ask for your location, because it treats wifi names as one. Onramp only uses it to show which network you're on, and works without it.
 
 ### macOS 12 or newer
 
