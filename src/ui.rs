@@ -1,6 +1,6 @@
 use crate::{check_if_overdue, error::{Context, Error, Result, fail}, flow, link::{SignIn, check_url}, os::{self, Now, Problem}, setup, store::{self, Network, Store}, tray::{self, Watch}, update};
 use slint::{ComponentHandle, Model, ModelRc, Timer, TimerMode, VecModel, Weak};
-use std::{cell::RefCell, fs, panic::{AssertUnwindSafe, catch_unwind}, path::Path, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering::Relaxed}, mpsc::{self, Sender}}, thread, time::{Duration, Instant}};
+use std::{fs, panic::{AssertUnwindSafe, catch_unwind}, path::Path, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering::Relaxed}, mpsc::{self, Sender}}, thread, time::{Duration, Instant}};
 
 slint::include_modules!();
 
@@ -78,16 +78,22 @@ pub fn run(link: Option<String>) -> Result<()> {
     connect_buttons(&window, &store, &jobs, &pending);
     #[cfg(target_os = "macos")]
     let link = link.or_else(os::opened_link);
-    receive(&window, &pending, link.or_else(|| recent(&inbox)));
+    let mut last = link.or_else(|| recent(&inbox));
+    receive(&window, &pending, last.clone());
     let _ = fs::remove_file(&inbox);
 
-    let (weak, waiting) = (window.as_weak(), RefCell::new(None));
+    let (weak, mut waiting) = (window.as_weak(), None);
     let links = Timer::default();
     links.start(TimerMode::Repeated, Duration::from_millis(250), move || {
         let Some(window) = weak.upgrade() else { return };
         if let Some(link) = incoming(&inbox) {
             come_forward(&window);
-            waiting.replace(Some(link));
+            // The browser may send the same link again while it's being used. Opening Onramp again sends an empty one.
+            let again = window.get_busy() && pending.lock().unwrap().is_some() && last.as_ref() == Some(&link);
+            if !link.is_empty() && !again {
+                last = Some(link.clone());
+                waiting = Some(link);
+            }
         }
         // A link that arrives during other work waits its turn.
         if !window.get_busy() {
@@ -218,7 +224,7 @@ fn receive(window: &AppWindow, pending: &Pending, link: Option<String>) {
     let Some(link) = link.filter(|l| !l.is_empty()) else { return };
     // The page already asks about a network. Its link is used up, so another one, or the same one twice, must not replace it.
     if matches!(*pending.lock().unwrap(), Some(Asked::Network(_))) {
-        return;
+        return say(window, "You're already signed in. To use another account, cancel this and sign in again.", false);
     }
     match SignIn::parse(&link) {
         Ok(sign_in) => {

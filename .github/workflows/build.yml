@@ -8,6 +8,7 @@ permissions:
 concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
 env:
   # The last number goes up with every build. Without that, installed copies wouldn't see a release as newer.
+  # It starts over if this file gets another name, so raise the 2 then.
   ONRAMP_VERSION: 0.2.${{ github.run_number }}
   ONRAMP_RELEASES: https://github.com/${{ github.repository }}/releases/latest/download
   # Nobody debugs these builds, and without this they take longer and fill the cache.
@@ -74,7 +75,8 @@ jobs:
         with: { name: macos, path: dist, if-no-files-found: error }
   release:
     needs: [linux, windows, macos]
-    if: github.ref == 'refs/heads/main'
+    # Re-running an old build would publish old code as the newest. "Run workflow" builds the newest code under a new number.
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-latest
     permissions:
       contents: write

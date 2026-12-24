@@ -269,8 +269,10 @@ fn asks_for_no_certificate_it_cannot_use() {
 fn follows_a_school_that_renames_its_wifi() {
     let s = Setup::new("renamed");
     let old = s.enroll().unwrap();
+    s.store.change(&old.id, |n| n.trusted = vec!["old CA".into()]).unwrap();
     *s.server.ssid.borrow_mut() = "New name";
     let new = s.renew(&old).unwrap();
+    assert_eq!(new.trusted, ["old CA"]);
     assert_eq!(s.store.list(), std::slice::from_ref(&new));
     assert!(new.ssid == "New name" && s.wifi.works());
     assert_eq!(s.wifi.profiles.borrow().keys().collect::<Vec<_>>(), [&new.profile]);

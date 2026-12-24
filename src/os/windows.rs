@@ -222,7 +222,7 @@ impl Wifi for System {
     }
 
     fn remove(&self, network: &Network, all: &[Network]) -> Result<()> {
-        // Windows asks about this, so it comes first: after a no, everything still works and can be tried again.
+        // Windows asks about this, so it comes first: after a no, the network is still listed and can be removed again.
         if !network.trusted_only_here(all).into_iter().all(|ca| forget("ROOT", ca)) {
             return fail("Windows needs your OK to stop trusting the network's certificate. Try again and choose Yes.");
         }

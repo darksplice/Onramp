@@ -20,4 +20,4 @@ print(json.dumps({"version": sys.argv[1], "files": files}))
 P
 openssl pkeyutl -sign -rawin -inkey "$key" -in dist/latest.json | base64 -w0 > dist/latest.json.sig
 gh release create "v$ONRAMP_VERSION" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Onramp $ONRAMP_VERSION" \
-    --notes "Installed copies update themselves. The README says which file to download if you're new." "$@"
+    --notes "Installed copies update themselves. The README says which file to download if you're new."

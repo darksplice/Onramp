@@ -13,7 +13,7 @@ mod ui;
 mod update;
 
 use error::{Context, Error, Result, fail};
-use std::{fs, thread, time::Duration};
+use std::{fs, panic::{AssertUnwindSafe, catch_unwind}, thread, time::Duration};
 use store::{Network, Store};
 
 const HELP: &str = "\
@@ -82,12 +82,22 @@ fn command(args: &[&str]) -> Result<()> {
             if lock.as_ref().is_ok_and(store::taken) {
                 return Ok(());
             }
-            let (now, system) = (flow::now(), if MAC { os::look() } else { Default::default() });
-            let due = store.list().into_iter().filter(|n| n.is_due(now) || system.problem(n, now) == Some(os::Problem::Unapproved)).collect();
-            let result = renew(&store, due, true);
-            // A failed update check must never get in the way of the certificates.
-            if store.settings().updates && let Err(e) = update(&store) {
-                eprintln!("{e}");
+            // A bug in here must not keep the update that fixes it away.
+            let result = catch_unwind(AssertUnwindSafe(|| {
+                let (now, system) = (flow::now(), if MAC { os::look() } else { Default::default() });
+                let due = store.list().into_iter().filter(|n| n.is_due(now) || system.problem(n, now) == Some(os::Problem::Unapproved)).collect();
+                renew(&store, due, true)
+            }))
+            .unwrap_or_else(|_| fail("Something went wrong inside Onramp."));
+            // The certificates go first. Right after waking up there may be no connection yet, so this gets a few tries too.
+            // Together with the waits in `renew` that normally stays under the 30 minutes the system allows.
+            let mut waits = [30, 60, 120, 240].into_iter();
+            while store.settings().updates && let Err(e) = update(&store) {
+                let Some(wait) = waits.next().filter(|_| e.passes()) else {
+                    eprintln!("{e}");
+                    break;
+                };
+                thread::sleep(Duration::from_secs(wait));
             }
             result
         }

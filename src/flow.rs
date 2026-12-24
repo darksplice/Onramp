@@ -155,8 +155,8 @@ pub fn now() -> i64 {
 pub fn sign_in(http: &dyn Http, link: &SignIn) -> Result<Network> {
     let found = endpoints(http, &link.config_endpoint)?;
     let token: Token = with_token(http, "POST", &found.token_endpoint, &link.token)?;
-    // That used up the link, so trying it again after losing the connection wouldn't help.
-    let lost = |e: Error| if e.passes() { Error::Other("The connection was lost while signing in. Please sign in again.".into()) } else { e };
+    // That used up the link, so trying the same one again wouldn't help.
+    let lost = |e: Error| if e.passes() { Error::Other("Signing in didn't finish. Please sign in again.".into()) } else { e };
     let user: UserInfo = with_token(http, "GET", &found.userinfo_endpoint, &token.access_token).map_err(lost)?;
     let wifi = settings(http, &found, &token.access_token).map_err(lost)?;
     Ok(Network {
@@ -232,8 +232,12 @@ fn provision(http: &dyn Http, store: &Store, os_wifi: &dyn os::Wifi, mut network
 
     if wifi.ssid != network.ssid {
         let id = Network::make_id(&network.config_endpoint, &wifi.ssid, &network.username);
-        let Network { organization, username, config_endpoint, portal, access_token, .. } = network;
+        let Network { organization, username, config_endpoint, portal, access_token, trusted, .. } = network;
         network = known(store, Network { id, ssid: wifi.ssid.clone(), organization, username, config_endpoint, portal, access_token, ..Default::default() });
+        // The CAs come along. Otherwise Windows would ask about them when the old entry goes, with nobody there to answer.
+        network.trusted.extend(trusted);
+        network.trusted.sort();
+        network.trusted.dedup();
     }
     // Every certificate counts at the school, so don't ask for one that can't be used.
     os_wifi.prepare(&mut network, &store.list(), &ca_der)?;
