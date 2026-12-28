@@ -145,7 +145,7 @@ pub fn updated(exe: &Path) -> Result<()> {
 }
 
 pub fn installed() -> Result<PathBuf> {
-    env::current_exe().context("Couldn't find Onramp's own file")
+    env::current_exe().and_then(|exe| exe.canonicalize()).context("Couldn't find Onramp's own file")
 }
 
 pub fn tray_at_login(on: bool) -> Result<()> {

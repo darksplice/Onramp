@@ -159,6 +159,9 @@ pub fn sign_in(http: &dyn Http, link: &SignIn) -> Result<Network> {
     let lost = |e: Error| if e.passes() { Error::Other("Signing in didn't finish. Please sign in again.".into()) } else { e };
     let user: UserInfo = with_token(http, "GET", &found.userinfo_endpoint, &token.access_token).map_err(lost)?;
     let wifi = settings(http, &found, &token.access_token).map_err(lost)?;
+    // Anyone can make a sign-in link, and a terminal obeys control characters.
+    let plain = |text: String| text.replace(char::is_control, "");
+    let user = UserInfo { organization_name: plain(user.organization_name), username: plain(user.username) };
     Ok(Network {
         id: Network::make_id(&link.config_endpoint, &wifi.ssid, &user.username),
         ssid: wifi.ssid,
@@ -211,9 +214,9 @@ pub fn renew(http: &dyn Http, store: &Store, wifi: &dyn os::Wifi, network: &Netw
 fn settings(http: &dyn Http, found: &Endpoints, token: &str) -> Result<Wifi> {
     let wifi: Wifi = with_token(http, "POST", &found.passpoint_endpoint, token)?;
     if wifi.auth_method != "eap_tls" {
-        return fail(format!("This network signs in with \"{}\", which Onramp doesn't support.", wifi.auth_method));
+        return fail(format!("This network signs in with {:?}, which Onramp doesn't support.", wifi.auth_method));
     }
-    if wifi.ssid.is_empty() || wifi.ssid.len() > 32 || wifi.ssid.contains('\0') {
+    if wifi.ssid.is_empty() || wifi.ssid.len() > 32 || wifi.ssid.contains(char::is_control) {
         return fail("The server sent unusable wifi settings.");
     }
     Ok(wifi)

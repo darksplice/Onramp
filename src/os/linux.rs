@@ -223,15 +223,16 @@ pub fn setup(target: &Path) -> Result<()> {
     put(data.join("applications/onramp.desktop"), DESKTOP)?;
     put(data.join("icons/hicolor/scalable/apps/onramp.svg"), include_str!("../../ui/icon.svg"))?;
     let _ = run("update-desktop-database", &[&data.join("applications").to_string_lossy()]);
-    run("xdg-mime", &["default", "onramp.desktop", "x-scheme-handler/arubadp"])?;
+    // Servers often lack this tool. They still need the daily check.
+    let links = run("xdg-mime", &["default", "onramp.desktop", "x-scheme-handler/arubadp"]).map(drop);
     if !Path::new("/run/systemd/system").exists() {
         // Without systemd, the icon and the window start the daily check.
-        return Ok(());
+        return links;
     }
     put(units.join("onramp.service"), SERVICE)?;
     put(units.join("onramp.timer"), TIMER)?;
     run("systemctl", &["--user", "daemon-reload"])?;
-    run("systemctl", &["--user", "enable", "--now", "onramp.timer"]).map(drop)
+    run("systemctl", &["--user", "enable", "--now", "onramp.timer"]).and(links)
 }
 
 pub fn unsetup() -> Result<()> {

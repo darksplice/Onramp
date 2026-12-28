@@ -25,10 +25,14 @@ enum Asked {
 
 type Pending = Arc<Mutex<Option<Asked>>>;
 
+/// Held by whoever waits for sign-ins: the window, or `onramp add` in a terminal. A second start leaves the link in the inbox.
+pub const LOCK: &str = "window.lock";
+pub const INBOX: &str = "pending-link";
+
 pub fn run(link: Option<String>) -> Result<()> {
     let store = Store::open(os::data_dir())?;
-    let inbox = store.root.join("pending-link");
-    let lock = fs::File::create(store.root.join("window.lock")).context("Couldn't create a lock file")?;
+    let inbox = store.root.join(INBOX);
+    let lock = fs::File::create(store.root.join(LOCK)).context("Couldn't create a lock file")?;
     if store::taken(&lock) && hand_over(&inbox, link.as_deref().unwrap_or_default(), &lock)? {
         return Ok(());
     }
@@ -42,10 +46,7 @@ pub fn run(link: Option<String>) -> Result<()> {
     window.set_version(update::VERSION.into());
     window.set_can_update(update::available());
     window.set_can_connect(cfg!(not(target_os = "macos")));
-    let settings = store.settings();
-    window.set_updates(settings.updates);
-    window.set_notifications(settings.notifications);
-    window.set_tray(settings.tray);
+    show_settings(&window, &store);
 
     let system = first_look.recv_timeout(Duration::from_millis(60)).ok();
     let rows = rows(&store, system.as_ref());
@@ -100,11 +101,15 @@ pub fn run(link: Option<String>) -> Result<()> {
             receive(&window, &pending, waiting.take());
         }
     });
-    let (mut watch, refresh) = (Watch::default(), jobs.clone());
+    let (mut watch, refresh, weak) = (Watch::default(), jobs.clone(), window.as_weak());
     watch.changed(&store);
     let changes = Timer::default();
     changes.start(TimerMode::Repeated, Duration::from_secs(3), move || {
         if watch.changed(&store) {
+            // A terminal may have changed them, and the next switch here saves all three.
+            if let Some(window) = weak.upgrade() {
+                show_settings(&window, &store);
+            }
             let _ = refresh.send(Job::Refresh);
         }
     });
@@ -212,6 +217,13 @@ fn connect_buttons(window: &AppWindow, store: &Store, jobs: &Sender<Job>, pendin
             Err(e) => say(&window, &e.to_string(), true),
         }
     });
+}
+
+fn show_settings(window: &AppWindow, store: &Store) {
+    let settings = store.settings();
+    window.set_updates(settings.updates);
+    window.set_notifications(settings.notifications);
+    window.set_tray(settings.tray);
 }
 
 fn say(window: &AppWindow, text: &str, problem: bool) {
@@ -379,11 +391,11 @@ fn show(window: &AppWindow, new: Vec<Row>) {
 }
 
 /// Whose network it is, and which account.
-fn about(n: &Network) -> String {
+pub fn about(n: &Network) -> String {
     [n.organization.as_str(), &n.username].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ")
 }
 
-fn rows(store: &Store, system: Option<&Now>) -> Vec<Row> {
+pub fn rows(store: &Store, system: Option<&Now>) -> Vec<Row> {
     store.list().iter().map(|n| row(n, flow::now(), system)).collect()
 }
 
@@ -396,7 +408,7 @@ fn row(n: &Network, now: i64, system: Option<&Now>) -> Row {
         Some(Problem::Unfinished) => "You're signed in, but setting it up didn't finish.".into(),
         Some(Problem::ClockBehind) => "Your computer's clock is behind, so this wifi won't work. Fix the date and time.".into(),
         Some(Problem::Removed) => "Its wifi profile was removed from your system. Renew puts it back.".into(),
-        Some(Problem::Unapproved) => "Approve it in System Settings to finish. If it isn't there anymore, click Renew.".into(),
+        Some(Problem::Unapproved) => "Approve it in System Settings to finish. If it isn't there anymore, renew it.".into(),
         Some(Problem::Expired) => format!("Expired {date}"),
         Some(Problem::Soon(0)) => format!("Good until {date} (today)"),
         Some(Problem::Soon(1)) => format!("Good until {date} (1 day left)"),

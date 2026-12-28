@@ -540,6 +540,18 @@ fn two_renewals_at_once_make_one_certificate() {
 }
 
 #[test]
+fn takes_no_control_characters_from_the_server() {
+    let s = Setup::new("control");
+    let link = SignIn { token: "once".into(), config_endpoint: "https://a.arubanetworks.com/config".into() };
+    *s.server.garbage.borrow_mut() = Some(("userinfo", r#"{"organization_name":"\u001b[2JSchool","username":"me\r\n"}"#.into()));
+    let n = flow::sign_in(&s.server, &link).unwrap();
+    assert_eq!((n.organization.as_str(), n.username.as_str()), ("[2JSchool", "me"));
+    *s.server.garbage.borrow_mut() = None;
+    *s.server.ssid.borrow_mut() = "Sch\u{1b}ool";
+    assert!(flow::sign_in(&s.server, &link).is_err());
+}
+
+#[test]
 fn profiles_survive_hostile_names() {
     use crate::os::profiles::*;
     let s = Setup::new("profiles");

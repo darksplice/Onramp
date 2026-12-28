@@ -31,6 +31,18 @@ Unzip `Onramp-macos.zip` and move Onramp to Applications, then right-click it an
 
 You can add as many networks as you want. **Share** gives you a link for other people at the same place, and they sign in with their own account.
 
+## In the terminal
+
+Everything in the window also works as a command. Open Onramp once first, so it can put itself in place.
+
+```bash
+onramp add "https://the-link-from-your-school"
+```
+
+That opens your browser to sign in, then asks in the terminal before it sets anything up. `onramp list` shows your networks, and `onramp help` shows the rest. If Linux can't find the command, use `~/.local/bin/onramp`.
+
+On a Mac the command is `/Applications/Onramp.app/Contents/MacOS/onramp`, and if you turned the icon off, the window asks instead. On Windows it's `%LOCALAPPDATA%\Programs\Onramp\onramp.exe`, and adding a network still happens in the window there.
+
 ## Privacy
 
 - Onramp doesn't send usage reports.

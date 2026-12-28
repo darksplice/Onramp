@@ -62,6 +62,9 @@ fn check_file(data: &[u8], sha256: &str) -> Result<()> {
 /// Package managers do their own updates, and a copy run from elsewhere isn't ours to replace.
 fn own_copy() -> Option<PathBuf> {
     let exe = env::current_exe().ok()?;
+    // macOS says how it was started, which may be through a link that an update would replace.
+    #[cfg(unix)]
+    let exe = exe.canonicalize().ok()?;
     os::updates_itself(&exe).then_some(exe)
 }
 

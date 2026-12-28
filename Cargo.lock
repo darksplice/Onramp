@@ -3383,6 +3383,7 @@ dependencies = [
  "base64 0.22.1",
  "cms",
  "fontique",
+ "libc",
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
  "p12-keystore",

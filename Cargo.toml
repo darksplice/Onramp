@@ -30,6 +30,9 @@ fontique = { version = "0.12", default-features = false, features = ["fontconfig
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 p12-keystore = "0.2"
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_Ndis", "Win32_NetworkManagement_WiFi", "Win32_Security_Cryptography", "Win32_Security_ExtensibleAuthenticationProtocol", "Win32_System_Console", "Win32_UI_WindowsAndMessaging"] }
 

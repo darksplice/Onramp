@@ -6,6 +6,7 @@ mod flow;
 mod link;
 mod os;
 mod store;
+mod terminal;
 #[cfg(test)]
 mod tests;
 mod tray;
@@ -18,18 +19,20 @@ use store::{Network, Store};
 
 const HELP: &str = "\
 onramp                     open the window
-onramp add <link>          open a school or company's wifi sign-in page
+onramp add <link>          add a network with your school or company's link,
+                           or the arubadp: link you get after signing in
 onramp list                show your networks
-onramp renew [id]          renew one network, or all of them
+onramp renew [name]        renew one network, or all of them
 onramp renew --if-due      renew only what is due (the daily check runs this)
-onramp connect <id>        switch to a network now
-onramp remove <id>         remove a network and its wifi profile
+onramp connect <name>      switch to a network now
+onramp remove <name>       remove a network and its wifi profile
+onramp share <name>        show the link others at the same place can add
+onramp settings            show the settings
+onramp settings <name> on|off
 onramp update              install a newer version if there is one
 onramp tray                show the icon in the top bar (starts by itself at login)
 onramp setup | uninstall   add or remove the menu entry, link handler, icon and daily check
 ";
-
-const NO_SUCH: &str = "There's no network with that ID. Run: onramp list";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -62,18 +65,13 @@ fn command(args: &[&str]) -> Result<()> {
         return Ok(());
     }
     let store = Store::open(os::data_dir())?;
-    let get = |id: &str| store.get(id).map_or_else(|| fail(NO_SUCH), Ok);
+    let get = |name: &str| terminal::find(store.list(), name);
     match *args {
         ["list"] => {
-            let system = os::look();
-            for n in store.list() {
-                let state = if n.unfinished() { "not set up yet".into() } else { format!("good until {}", flow::show_date(n.expires)) };
-                let connected = if system.connected(&n) { ", connected" } else { "" };
-                println!("{}  {} ({}, {}), {state}{connected}", n.id, n.ssid, n.organization, n.username);
-            }
+            terminal::list(&store);
             Ok(())
         }
-        ["add", link] => os::open_url(link::check_url(link)?.as_str()),
+        ["add", link] => terminal::add(&store, link),
         ["renew"] => renew(&store, store.list(), false),
         ["renew", "--if-due"] => {
             let _ = store::write_private(&store.root.join(CHECKED), b"");
@@ -101,10 +99,25 @@ fn command(args: &[&str]) -> Result<()> {
             }
             result
         }
-        ["renew", id] => renew(&store, vec![get(id)?], false),
+        ["renew", name] => renew(&store, vec![get(name)?], false),
         ["update"] => update(&store),
-        ["connect", id] => os::connect(&get(id)?).map(|said| println!("{said}")),
-        ["remove", id] => flow::remove(&store, &os::System, &get(id)?),
+        ["connect", name] => os::connect(&get(name)?).map(|said| println!("{said}")),
+        ["remove", name] => {
+            let network = get(name)?;
+            flow::remove(&store, &os::System, &network)?;
+            println!("{} removed.", network.ssid);
+            Ok(())
+        }
+        ["share", name] => {
+            let link = get(name)?.portal;
+            if link.is_empty() {
+                return fail("There's no link to share for this network.");
+            }
+            println!("{link}");
+            Ok(())
+        }
+        ["settings"] => terminal::settings(&store, None),
+        ["settings", name, value @ ("on" | "off")] => terminal::settings(&store, Some((name, value))),
         ["setup"] => setup(&store, true),
         ["uninstall"] => {
             // The icon closes by itself when it sees this.
